@@ -13,6 +13,7 @@ import { useEffect } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/toast";
+import { registerServiceWorker } from "@/lib/app-update";
 import { DISPLAY_SCRIPT, syncThemeColor } from "@/lib/display";
 
 import appCss from "../styles.css?url";
@@ -75,7 +76,7 @@ function RootLayout() {
   useEffect(() => {
     if (!import.meta.env.PROD) return;
     // A browser that refuses either one still works online.
-    navigator.serviceWorker?.register("/sw.js").catch(console.error);
+    if ("serviceWorker" in navigator) registerServiceWorker().catch(console.error);
     // Asks the browser not to evict the saved duas when space runs low.
     navigator.storage?.persist?.().catch(console.error);
   }, []);
