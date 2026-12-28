@@ -29,6 +29,8 @@ const offer = (worker: ServiceWorker) =>
  * tab is closed, so offer to switch as soon as one is ready.
  */
 export const registerServiceWorker = async () => {
+  // Tells public/update-old-tabs.js that this device gets the message, so it needn't take over.
+  await caches.open("offers-updates");
   const registration = await navigator.serviceWorker.register("/sw.js");
   // Without a controller this is the first visit, which already shows the newest version.
   const offerIfUpdate = (worker: ServiceWorker | null) => {
@@ -36,11 +38,14 @@ export const registerServiceWorker = async () => {
       offer(worker);
     }
   };
-  offerIfUpdate(registration.waiting);
-  registration.addEventListener("updatefound", () => {
+  const watchInstalling = () => {
     const worker = registration.installing;
     worker?.addEventListener("statechange", () => offerIfUpdate(worker));
-  });
+  };
+  offerIfUpdate(registration.waiting);
+  // The browser may have started downloading before this ran, and then "updatefound" is already over.
+  watchInstalling();
+  registration.addEventListener("updatefound", watchInstalling);
   // Browsers look for updates only when a page loads, but an installed app can stay open for days.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && navigator.onLine) {

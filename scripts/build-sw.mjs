@@ -11,6 +11,7 @@ const { count, size, warnings } = await generateSW({
   globDirectory: dir,
   // Latin only; other scripts still load on demand when online.
   globIgnores: ["**/{geist,instrument-serif}-{cyrillic,greek,vietnamese,extra}*"],
+  importScripts: ["/update-old-tabs.js"],
   globPatterns: ["**/*.{html,js,css,woff2,png,webmanifest}"],
   inlineWorkboxRuntime: true,
   navigateFallback: "/index.html",
