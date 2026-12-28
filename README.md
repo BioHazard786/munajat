@@ -1,8 +1,12 @@
 # Munajat
 
-A place to keep duas and read them anywhere, online or offline. Everyone can read, search, filter, sort and share, and keep favorites on their own device. Only the owner can add, edit or delete, and their favorites sync between the devices they sign in on.
+A place to keep duas and read them anywhere, online or offline. Everyone can read, search, filter, sort and share, and keep favorites and pins on their own device. Only the owner can add, edit or delete, and their favorites and pins sync between the devices they sign in on.
 
-Choose a category or Favorites and press "Start routine" to read it in order. Each dua is counted, the next one opens by itself, and today's progress stays on the device until midnight.
+Tap a dua to read it. Pin the ones you are learning to keep them on top, and press the pin again later to unpin them.
+
+A dua has one category and any number of tags, such as forgiveness or gratitude. The reading view can turn a dua into an image to share, which also works offline.
+
+Choose a category, a tag or Favorites and press "Start routine" to read it in order. Each dua is counted, the next one opens by itself, and today's progress stays on the device until midnight.
 
 TanStack Start (SPA mode), Cloudflare Workers, D1 with Drizzle, Better Auth, Dexie, shadcn with Base UI.
 
@@ -29,9 +33,9 @@ The service worker only runs in a production build: `bun run build && bun run pr
 
 Edit `src/db/schema.ts`, then run `bun run db:generate` and `bun run db:migrate:local`.
 
-## Let an agent add duas
+## Let an agent add and edit duas
 
-The app is an MCP server at `/api/mcp`. An agent can search duas and add new ones, but not edit or delete. Everyone sees what an agent adds right away, labelled "Not checked yet" until the owner presses "Mark as checked".
+The app is an MCP server at `/api/mcp`. An agent can search duas, add new ones and suggest edits, but not delete. Everyone sees what an agent adds right away, labelled "Not checked yet" until the owner presses "Mark checked". A suggested edit changes nothing: only the owner sees it, next to the current text, and approves or discards it.
 
 **ChatGPT, Gemini and Claude:** add a custom MCP server or connector on their website with the address `https://your-domain/api/mcp`. Choose OAuth if asked, and leave the client ID and secret empty, because the app registers itself. Sign in as the owner and press Allow.
 
@@ -41,7 +45,7 @@ The app is an MCP server at `/api/mcp`. An agent can search duas and add new one
 claude mcp add --transport http --scope user munajat https://your-domain/api/mcp --header "Authorization: Bearer <MCP_TOKEN>"
 ```
 
-Anyone with the token can add duas. To revoke it, change `MCP_TOKEN` and deploy again.
+Anyone with the token can add duas and suggest edits. To revoke it, change `MCP_TOKEN` and deploy again.
 
 ## See who has access
 

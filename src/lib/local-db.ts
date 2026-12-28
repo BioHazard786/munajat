@@ -2,13 +2,14 @@ import { Dexie, type EntityTable } from "dexie";
 
 import type { Dua, Favorite } from "@/db/schema";
 
-import { listDuas, mergeFavorites } from "./duas";
+import { listDuas, mergeMarks } from "./duas";
 
 /** The copy of the duas on this device. The UI reads only from here, so it works offline. */
 export const localDb = new Dexie("munajat") as Dexie & {
   duas: EntityTable<Dua, "id">;
   /** Kept apart from `duas`, which every sync clears. */
   favorites: EntityTable<Favorite, "id">;
+  pins: EntityTable<Favorite, "id">;
   /** How often each dua was read in a routine. A row from another day counts as nothing. */
   progress: EntityTable<{ count: number; date: string; id: string }, "id">;
 };
@@ -22,6 +23,14 @@ localDb
   );
 
 localDb.version(4).stores({ progress: "id" });
+
+localDb
+  .version(5)
+  .stores({})
+  // Duas saved before tags existed, until the next sync replaces them.
+  .upgrade((tx) => tx.table("duas").toCollection().modify({ tags: [] }));
+
+localDb.version(6).stores({ pins: "id" });
 
 /** The day where the reader is, so a routine starts fresh at their midnight. */
 const today = () => new Date().toDateString();
@@ -61,10 +70,14 @@ export const deleteLocal = async (id: string) => {
   await localDb.duas.delete(id);
 };
 
-export const toggleFavorite = (id: string) =>
-  localDb.transaction("rw", localDb.favorites, async () => {
-    const current = await localDb.favorites.get(id);
-    await localDb.favorites.put({
+export type Mark = "favorites" | "pins";
+
+export const markedIds = (mark: Mark) => localDb[mark].filter((row) => row.starred).primaryKeys();
+
+export const toggleMark = (mark: Mark, id: string) =>
+  localDb.transaction("rw", localDb[mark], async () => {
+    const current = await localDb[mark].get(id);
+    await localDb[mark].put({
       id,
       starred: !current?.starred,
       // Always later than the change it replaces, even if this device's clock is behind.
@@ -72,17 +85,17 @@ export const toggleFavorite = (id: string) =>
     });
   });
 
-/** Owner only. A failure loses nothing: every sync sends all of this device's stars again. */
-export const syncFavorites = async () => {
-  const sent = await localDb.favorites.toArray();
-  const merged = await mergeFavorites({ data: sent });
+/** Owner only. A failure loses nothing: every sync sends all of this device's marks again. */
+export const syncMarks = async (mark: Mark) => {
+  const sent = await localDb[mark].toArray();
+  const merged = await mergeMarks({ data: { mark, rows: sent } });
   const sentAt = new Map(sent.map((row) => [row.id, row.updatedAt]));
-  await localDb.transaction("rw", localDb.favorites, async () => {
+  await localDb.transaction("rw", localDb[mark], async () => {
     for (const row of merged) {
-      const current = await localDb.favorites.get(row.id);
-      // Skip a star that was changed here while the request was in flight.
+      const current = await localDb[mark].get(row.id);
+      // Skip one that was changed here while the request was in flight.
       if (current?.updatedAt === sentAt.get(row.id)) {
-        await localDb.favorites.put(row);
+        await localDb[mark].put(row);
       }
     }
   });

@@ -1,12 +1,13 @@
-import { PencilSimpleIcon, SealCheckIcon, TrashIcon } from "@phosphor-icons/react";
+import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
-import { cn } from "cn";
 
+import { DuaStatus } from "@/components/dua-status";
+import { DuaTags } from "@/components/dua-tags";
 import { DuaSource } from "@/components/dua-source";
 import { FavoriteButton } from "@/components/favorite-button";
+import { PinButton } from "@/components/pin-button";
 import { TitleBar } from "@/components/title-bar";
-import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import type { Dua } from "@/db/schema";
@@ -30,15 +31,22 @@ export const DuaCard = ({
   onCheck,
   onDelete,
   onEdit,
+  onReview,
+  onTag,
+  pinned,
 }: {
   dua: Dua;
   favorite: boolean;
   onCheck?: () => void;
   onDelete?: () => void;
   onEdit?: () => void;
+  /** Set for the owner when an agent's edit is waiting. */
+  onReview?: () => void;
+  onTag: (tag: string) => void;
+  pinned: boolean;
 }) => (
   <Card
-    className="scroll-mt-20"
+    className="relative scroll-mt-20"
     data-target
     id={duaElementId(dua.id)}
     role="article"
@@ -46,18 +54,9 @@ export const DuaCard = ({
     variant={categoryColor(dua.category)}
   >
     <TitleBar label={dua.category}>
-      <div className="flex h-full border-l">
-        <Link
-          aria-label={`Read ${dua.title}`}
-          className={cn(buttonVariants({ variant: "segment" }))}
-          from="/"
-          resetScroll={false}
-          search={(prev) => ({ ...prev, dua: dua.id })}
-          to="/"
-        >
-          Read
-        </Link>
+      <div className="relative z-10 flex h-full border-l">
         <FavoriteButton dua={dua} favorite={favorite} />
+        <PinButton dua={dua} pinned={pinned} />
         {onEdit && onDelete ? (
           <>
             <Button aria-label={`Edit ${dua.title}`} onClick={onEdit} size="icon" variant="segment">
@@ -75,25 +74,21 @@ export const DuaCard = ({
         ) : null}
       </div>
     </TitleBar>
+    <DuaStatus className="-mt-(--card-spacing)" dua={dua} onCheck={onCheck} onReview={onReview} />
     <CardContent className="flex flex-col gap-4">
-      {dua.needsCheck ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <Badge variant="outline">Not checked yet</Badge>
-          {onCheck ? (
-            <Button
-              aria-label={`Mark ${dua.title} as checked`}
-              onClick={onCheck}
-              size="sm"
-              variant="secondary"
-            >
-              <SealCheckIcon data-icon="inline-start" />
-              Mark as checked
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
       <CardTitle>
-        <h2>{dua.title}</h2>
+        <h2>
+          {/* Stretched over the whole card. Buttons and links inside it sit above, with z-10. */}
+          <Link
+            className="after:absolute after:inset-0"
+            from="/"
+            resetScroll={false}
+            search={(prev) => ({ ...prev, dua: dua.id })}
+            to="/"
+          >
+            {dua.title}
+          </Link>
+        </h2>
       </CardTitle>
       <p
         className="type-quran text-[length:calc(1.75rem*var(--reading-scale))]/[2.4] whitespace-pre-line"
@@ -111,6 +106,7 @@ export const DuaCard = ({
       ) : null}
       {dua.notes ? <p className="whitespace-pre-line">{dua.notes}</p> : null}
       {dua.source ? <DuaSource source={dua.source} /> : null}
+      <DuaTags onTag={onTag} tags={dua.tags} />
     </CardContent>
   </Card>
 );

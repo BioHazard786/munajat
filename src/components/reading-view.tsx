@@ -5,15 +5,19 @@ import {
   CheckIcon,
   CircleHalfIcon,
   CopyIcon,
+  ImageIcon,
   ShareNetworkIcon,
 } from "@phosphor-icons/react";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useRef, useState } from "react";
 
+import { DuaImageDialog } from "@/components/dua-image-dialog";
+import { DuaStatus } from "@/components/dua-status";
+import { DuaTags } from "@/components/dua-tags";
 import { DuaSource } from "@/components/dua-source";
 import { FavoriteButton } from "@/components/favorite-button";
-import { Badge } from "@/components/ui/badge";
+import { PinButton } from "@/components/pin-button";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
@@ -154,13 +158,17 @@ const RoutineCounter = ({ dua, onFinished }: { dua: Dua; onFinished: () => void 
 export const ReadingView = ({
   dua,
   favorite,
+  onCheck,
   onClose,
   onFinished,
   onNext,
   onPrevious,
+  onTag,
+  pinned,
 }: {
   dua: Dua;
   favorite: boolean;
+  onCheck?: () => void;
   onClose: () => void;
   /** Set in a routine: runs once this dua has been read as often as it should. */
   onFinished?: () => void;
@@ -168,14 +176,23 @@ export const ReadingView = ({
   onNext?: () => void;
   /** Missing at the start of the list. */
   onPrevious?: () => void;
+  onTag: (tag: string) => void;
+  pinned: boolean;
 }) => {
+  const [picturing, setPicturing] = useState(false);
   const [scale, setScale] = useState(getTextScale);
   const smaller = TEXT_SCALES.findLast((step) => step < scale);
   const larger = TEXT_SCALES.find((step) => step > scale);
 
+  // The arrow keys belong to whatever is open on top.
+  const enabled = !picturing;
+
   useScreenAwake();
-  useHotkey("ArrowLeft", () => onPrevious?.(), { meta: { name: "Previous dua" } });
-  useHotkey("ArrowRight", () => onNext?.(), { meta: { name: "Next dua" } });
+  useHotkey("ArrowLeft", () => onPrevious?.(), {
+    enabled,
+    meta: { name: "Previous dua" },
+  });
+  useHotkey("ArrowRight", () => onNext?.(), { enabled, meta: { name: "Next dua" } });
 
   const resize = (next = scale) => {
     setScale(next);
@@ -184,8 +201,8 @@ export const ReadingView = ({
 
   return (
     <Dialog onOpenChange={(next) => next || onClose()} open>
-      <DialogContent className="inset-0 h-dvh max-h-none max-w-none translate-x-0 translate-y-0 grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden border-0 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-none sm:max-w-none">
-        <div className="mx-auto flex h-11 w-fit border bg-card shadow-md">
+      <DialogContent className="inset-0 grid h-dvh max-h-none max-w-none translate-x-0 translate-y-0 grid-cols-1 grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden border-0 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-none sm:max-w-none">
+        <div className="mx-auto flex h-11 w-fit max-w-full border bg-card shadow-md *:min-w-0 *:shrink">
           <Button
             aria-label="Smaller text"
             disabled={!smaller}
@@ -215,6 +232,7 @@ export const ReadingView = ({
             <CircleHalfIcon />
           </Button>
           <FavoriteButton dua={dua} favorite={favorite} />
+          <PinButton dua={dua} pinned={pinned} />
           <Button
             aria-label="Copy text"
             onClick={() =>
@@ -230,10 +248,19 @@ export const ReadingView = ({
           >
             <CopyIcon />
           </Button>
-          <Button aria-label="Share" onClick={() => share(dua)} size="icon" variant="segment">
+          <Button aria-label="Share link" onClick={() => share(dua)} size="icon" variant="segment">
             <ShareNetworkIcon />
           </Button>
+          <Button
+            aria-label="Share as an image"
+            onClick={() => setPicturing(true)}
+            size="icon"
+            variant="segment"
+          >
+            <ImageIcon />
+          </Button>
         </div>
+        {picturing ? <DuaImageDialog dua={dua} onClose={() => setPicturing(false)} /> : null}
         <span className="sr-only" role="status">
           {dua.title}
         </span>
@@ -241,12 +268,13 @@ export const ReadingView = ({
         <div
           aria-label={dua.title}
           className="overflow-y-auto overscroll-contain"
+          id="reading"
           key={dua.id}
           role="region"
           tabIndex={0}
         >
           <div className="mx-auto flex max-w-3xl flex-col gap-6 px-1 py-4">
-            {dua.needsCheck ? <Badge variant="outline">Not checked yet</Badge> : null}
+            <DuaStatus className="border border-b-0" dua={dua} onCheck={onCheck} />
             <DialogTitle className="text-4xl/none">{dua.title}</DialogTitle>
             <p
               className="type-quran text-[length:calc(2.25rem*var(--reading-scale))]/[2.4] whitespace-pre-line"
@@ -267,6 +295,7 @@ export const ReadingView = ({
               </p>
             ) : null}
             {dua.source ? <DuaSource source={dua.source} /> : null}
+            <DuaTags onTag={onTag} tags={dua.tags} />
           </div>
         </div>
         <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 pr-1.5">

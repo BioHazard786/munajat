@@ -28,6 +28,7 @@ const FIELDS = [
   { label: "Title", name: "title" },
   { label: "Arabic", name: "arabic" },
   { label: "Category", name: "category" },
+  { label: "Tags, separated by commas (optional)", name: "tags" },
   { label: "Translation (optional)", name: "translation" },
   { label: "Notes, or when to read it (optional)", name: "notes" },
   { label: "Source (optional)", name: "source" },
@@ -54,9 +55,13 @@ export const DuaForm = ({
 
   const submit = async (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const data = new FormData(event.currentTarget);
     const parsed = duaInput.safeParse({
-      ...Object.fromEntries(new FormData(event.currentTarget)),
+      ...Object.fromEntries(data),
       id,
+      tags: String(data.get("tags"))
+        .split(",")
+        .filter((tag) => tag.trim()),
     });
     setFailure("");
     setErrors(parsed.success ? {} : z.flattenError(parsed.error).fieldErrors);
@@ -90,7 +95,7 @@ export const DuaForm = ({
                 "aria-describedby": errors[name] ? `${name}-error` : undefined,
                 "aria-invalid": Boolean(errors[name]),
                 onChange: () => setErrors((prev) => ({ ...prev, [name]: undefined })),
-                defaultValue: dua?.[name],
+                defaultValue: name === "tags" ? dua?.tags.join(", ") : dua?.[name],
                 id: name,
                 name,
               };
@@ -109,6 +114,9 @@ export const DuaForm = ({
                   {name === "title" || name === "source" ? <Input {...props} /> : null}
                   {name === "category" ? (
                     <Input {...props} autoComplete="off" list="categories" />
+                  ) : null}
+                  {name === "tags" ? (
+                    <Input {...props} autoComplete="off" placeholder="forgiveness, anxiety" />
                   ) : null}
                   {name === "repeat" ? (
                     <Input

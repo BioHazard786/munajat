@@ -4,7 +4,7 @@ export const DuaSource = ({ source }: { source: string }) => (
     {source.split(/(https?:\/\/\S+)/u).map((part) =>
       URL.canParse(part) && /^https?:/u.test(part) ? (
         <a
-          className="underline underline-offset-4"
+          className="relative z-10 underline underline-offset-4"
           href={part}
           key={part}
           rel="noreferrer"

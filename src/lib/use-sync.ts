@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { syncDuas, syncFavorites } from "./local-db";
+import { syncDuas, syncMarks } from "./local-db";
 
 /** Runs now, on reconnect, and whenever the app comes back into view. Returns a cleanup. */
 const onWake = (run: () => unknown) => {
@@ -18,7 +18,7 @@ const onWake = (run: () => unknown) => {
   };
 };
 
-/** Keeps the local copy fresh, and the owner's favorites the same on all their devices. */
+/** Keeps the local copy fresh, and the owner's favorites and pins the same on all their devices. */
 export const useSync = (signedIn: boolean) => {
   const [status, setStatus] = useState<"syncing" | "synced" | "failed">("syncing");
 
@@ -34,7 +34,12 @@ export const useSync = (signedIn: boolean) => {
   );
 
   useEffect(
-    () => (signedIn ? onWake(() => syncFavorites().catch(console.error)) : undefined),
+    () =>
+      signedIn
+        ? onWake(() =>
+            Promise.all([syncMarks("favorites"), syncMarks("pins")]).catch(console.error),
+          )
+        : undefined,
     [signedIn],
   );
 

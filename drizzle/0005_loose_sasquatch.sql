@@ -1,0 +1,1 @@
+ALTER TABLE `duas` ADD `tags` text DEFAULT '[]' NOT NULL;

@@ -8,6 +8,7 @@ import * as authSchema from "@/db/auth-schema";
 import type { Db } from "@/db/client";
 
 import { hashPassword, verifyPassword } from "./password-hash";
+import { allowRedirectUri } from "./redirect-uri";
 
 interface AuthConfig {
   baseURL: string;
@@ -54,6 +55,7 @@ export const createAuth = (config: AuthConfig) =>
         loginPage: "/login",
         resource: mcpUrl(config.baseURL),
         scopes: ["duas", "offline_access"],
+        validateRedirectUri: allowRedirectUri,
       }),
       ...(config.extraPlugins ?? []),
     ],

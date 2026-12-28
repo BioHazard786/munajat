@@ -1,0 +1,1 @@
+ALTER TABLE `duas` ADD `pending_edit` text;

@@ -16,13 +16,15 @@ import {
 } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { z } from "zod";
 
 import { CommandPalette } from "@/components/command-palette";
 import { DeleteDialog } from "@/components/delete-dialog";
 import { DuaCard, duaElementId } from "@/components/dua-card";
+import { ActiveFilters, FilterButton } from "@/components/dua-filters";
 import { DuaForm } from "@/components/dua-form";
+import { EditReviewDialog } from "@/components/edit-review-dialog";
 import { ReadingView } from "@/components/reading-view";
 import { SiteHeader } from "@/components/site-header";
 import { TitleBar } from "@/components/title-bar";
@@ -32,20 +34,13 @@ import { Card } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import type { Dua } from "@/db/schema";
 import { authClient } from "@/lib/auth-client";
+import { realChanges } from "@/lib/dua-edit";
 import { markChecked } from "@/lib/duas";
-import { localDb, progressToday, putLocal } from "@/lib/local-db";
+import { localDb, markedIds, progressToday, putLocal } from "@/lib/local-db";
 import { nextUnfinished } from "@/lib/routine";
 import { filterDuas, type Sort, SORTS } from "@/lib/search";
 import { useOnline } from "@/lib/use-online";
@@ -58,6 +53,7 @@ const defaults = {
   q: "",
   routine: false,
   sort: "newest" as Sort,
+  tag: "",
 };
 
 export const Route = createFileRoute("/")({
@@ -73,14 +69,9 @@ export const Route = createFileRoute("/")({
     /** Reading the list in order, counting each dua and moving on by itself. */
     routine: z.boolean().default(defaults.routine).catch(defaults.routine),
     sort: z.enum(SORTS).default(defaults.sort).catch(defaults.sort),
+    tag: z.coerce.string().default(defaults.tag),
   }),
 });
-
-const SORT_ITEMS = [
-  { label: "Newest first", value: "newest" },
-  { label: "Oldest first", value: "oldest" },
-  { label: "Title A–Z", value: "title" },
-] satisfies { label: string; value: Sort }[];
 
 function Home() {
   const search = Route.useSearch();
@@ -91,20 +82,22 @@ function Home() {
   const { data: session } = authClient.useSession();
   const syncStatus = useSync(Boolean(session));
   const duas = useLiveQuery(() => localDb.duas.toArray());
-  const favoriteIds = useLiveQuery(() =>
-    localDb.favorites.filter((row) => row.starred).primaryKeys(),
-  );
+  const favoriteIds = useLiveQuery(() => markedIds("favorites"));
+  const pinIds = useLiveQuery(() => markedIds("pins"));
   const progress = useLiveQuery(progressToday);
   const check = useServerFn(markChecked);
   // Typing filters from local state; the URL follows, so the cursor never jumps.
   const [q, setQ] = useState(search.q);
   const [form, setForm] = useState<{ dua?: Dua; key: string; open: boolean }>();
   const [deleting, setDeleting] = useState<Dua>();
+  const [reviewingId, setReviewingId] = useState<string>();
   const searchInput = useRef<HTMLInputElement>(null);
 
   const canEdit = Boolean(session) && online;
   // Looked up in all duas, so removing its star doesn't close it.
   const reading = duas?.find((dua) => dua.id === search.dua);
+  // Looked up each time, so the dialog shows an edit that changes while it is open.
+  const reviewing = duas?.find((dua) => dua.id === reviewingId);
   const openForm = (dua?: Dua) => setForm({ dua, key: crypto.randomUUID(), open: true });
 
   useHotkey("/", () => searchInput.current?.focus(), {
@@ -112,10 +105,12 @@ function Home() {
     meta: { name: "Search" },
   });
   useHotkey("N", () => openForm(), {
-    enabled: canEdit && !form?.open && !deleting && !reading,
+    enabled: canEdit && !form?.open && !deleting && !reviewing && !reading,
     meta: { name: "Add dua" },
   });
 
+  const changeFilters = (change: Partial<Pick<typeof search, "category" | "sort" | "tag">>) =>
+    navigate({ search: (prev) => ({ ...prev, ...change }) });
   const changeQuery = (value: string) => {
     setQ(value);
     void navigate({ replace: true, search: (prev) => ({ ...prev, dua: "", q: value }) });
@@ -123,6 +118,10 @@ function Home() {
   const showCategory = (category: string) => {
     setQ("");
     void navigate({ search: ({ sort }) => ({ ...defaults, category, sort }) });
+  };
+  const showTag = (tag: string) => {
+    setQ("");
+    void navigate({ search: ({ sort }) => ({ ...defaults, sort, tag }) });
   };
   const jumpTo = async (id: string) => {
     setQ("");
@@ -148,19 +147,23 @@ function Home() {
   const categories = [...new Set(duas?.map((dua) => dua.category))].toSorted((a, b) =>
     a.localeCompare(b),
   );
-  const categoryItems = [
-    { label: "All categories", value: "" },
-    ...categories.map((category) => ({ label: category, value: category })),
-  ];
+  const tags = [...new Set(duas?.flatMap((dua) => dua.tags))].toSorted((a, b) =>
+    a.localeCompare(b),
+  );
   const favorites = new Set(favoriteIds);
-  const visible = filterDuas(
+  const pins = new Set(pinIds);
+  const matching = filterDuas(
     (duas ?? []).filter((dua) => !search.favorites || favorites.has(dua.id)),
     { ...search, q },
   );
+  const pinned = matching.filter((dua) => pins.has(dua.id));
+  const visible = [...pinned, ...matching.filter((dua) => !pins.has(dua.id))];
   const position = visible.findIndex((dua) => dua.id === search.dua);
   const previous = visible[position - 1];
   const next = position === -1 ? undefined : visible[position + 1];
-  const unchecked = (duas ?? []).filter((dua) => dua.needsCheck);
+  const unchecked = (duas ?? []).filter(
+    (dua) => dua.needsCheck || realChanges(dua, dua.pendingEdit),
+  );
   const started = visible.some((dua) => progress?.get(dua.id));
 
   // Both read the saved counts again, because the ones on screen may be from before midnight.
@@ -191,7 +194,9 @@ function Home() {
       await putLocal(await check({ data: { id: dua.id } }));
       toast.add({ title: "Marked as checked", type: "success" });
       // The button that had focus is gone.
-      document.querySelector<HTMLElement>(`#${duaElementId(dua.id)}`)?.focus();
+      document
+        .querySelector<HTMLElement>(reading ? "#reading" : `#${duaElementId(dua.id)}`)
+        ?.focus();
     } catch (error) {
       toast.add({
         description: error instanceof Error ? error.message : undefined,
@@ -203,6 +208,7 @@ function Home() {
   const firstLoad =
     duas === undefined ||
     favoriteIds === undefined ||
+    pinIds === undefined ||
     (duas.length === 0 && syncStatus === "syncing");
 
   return (
@@ -217,7 +223,9 @@ function Home() {
             onAdd={canEdit ? openForm : undefined}
             onCategory={showCategory}
             onJump={jumpTo}
+            onTag={showTag}
             signedIn={Boolean(session)}
+            tags={tags}
           />
         }
       >
@@ -291,14 +299,14 @@ function Home() {
           </Alert>
         ) : null}
 
-        <search className="flex flex-wrap items-center gap-3 sm:gap-4">
-          <InputGroup className="w-full shadow-md lg:w-auto lg:flex-1">
+        <search className="flex items-center gap-3 sm:gap-4">
+          <InputGroup className="flex-1 shadow-md">
             <InputGroupInput
               aria-label="Search duas"
               autoComplete="off"
               dir="auto"
               onChange={(event) => changeQuery(event.target.value)}
-              placeholder="Search in English or Arabic…"
+              placeholder="English or Arabic…"
               ref={searchInput}
               type="search"
               value={q}
@@ -310,50 +318,16 @@ function Home() {
               <Kbd>/</Kbd>
             </InputGroupAddon>
           </InputGroup>
-          <Select
-            items={categoryItems}
-            onValueChange={(category) =>
-              navigate({ search: (prev) => ({ ...prev, category: category ?? "" }) })
-            }
-            value={search.category}
-          >
-            <SelectTrigger aria-label="Category" className="min-w-0 flex-1 sm:flex-none">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
-              <SelectGroup>
-                {categoryItems.map(({ label, value }) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <Select
-            items={SORT_ITEMS}
-            onValueChange={(sort) =>
-              navigate({ search: (prev) => ({ ...prev, sort: sort ?? defaults.sort }) })
-            }
-            value={search.sort}
-          >
-            <SelectTrigger aria-label="Sort" className="min-w-0 flex-1 sm:flex-none">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
-              <SelectGroup>
-                {SORT_ITEMS.map(({ label, value }) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          <FilterButton
+            categories={categories}
+            filters={search}
+            onChange={changeFilters}
+            tags={tags}
+          />
           <Button
             aria-label="Favorites"
             aria-pressed={search.favorites}
-            className="aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+            className="aria-pressed:bg-primary aria-pressed:text-primary-foreground max-sm:px-3"
             onClick={() =>
               navigate({ search: (prev) => ({ ...prev, favorites: !prev.favorites }) })
             }
@@ -364,15 +338,20 @@ function Home() {
           </Button>
         </search>
 
-        {(search.category || search.favorites) && visible.length > 0 && progress ? (
-          <Button className="self-start" onClick={startRoutine}>
-            <PlayIcon data-icon="inline-start" />
-            {nextUnfinished(visible, progress)
-              ? started
-                ? "Continue routine"
-                : "Start routine"
-              : "Read again"}
-          </Button>
+        {search.category || search.tag || search.favorites ? (
+          <div className="flex flex-wrap items-center gap-3 empty:hidden sm:gap-4">
+            {visible.length > 0 && progress ? (
+              <Button onClick={startRoutine}>
+                <PlayIcon data-icon="inline-start" />
+                {nextUnfinished(visible, progress)
+                  ? started
+                    ? "Continue routine"
+                    : "Start routine"
+                  : "Read again"}
+              </Button>
+            ) : null}
+            <ActiveFilters filters={search} onChange={changeFilters} />
+          </div>
         ) : null}
 
         {firstLoad ? (
@@ -396,7 +375,7 @@ function Home() {
                 {duas.length > 0
                   ? search.favorites && favorites.size === 0
                     ? "Tap the star on a dua to keep it here."
-                    : "Try fewer words, or another category."
+                    : "Try fewer words, or another category or tag."
                   : syncStatus === "failed"
                     ? "Connect to the internet once to save the duas on this device."
                     : "Duas will appear here once they’re added."}
@@ -411,15 +390,28 @@ function Home() {
         ) : null}
 
         <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-2">
-          {visible.map((dua) => (
-            <DuaCard
-              dua={dua}
-              favorite={favorites.has(dua.id)}
-              key={dua.id}
-              onCheck={canEdit ? () => approve(dua) : undefined}
-              onDelete={canEdit ? () => setDeleting(dua) : undefined}
-              onEdit={canEdit ? () => openForm(dua) : undefined}
-            />
+          {visible.map((dua, index) => (
+            <Fragment key={dua.id}>
+              {pinned.length > 0 && (index === 0 || index === pinned.length) ? (
+                <h2 className="type-label lg:col-span-full">
+                  {index === 0 ? "Pinned" : "Everything else"}
+                </h2>
+              ) : null}
+              <DuaCard
+                dua={dua}
+                favorite={favorites.has(dua.id)}
+                onCheck={canEdit ? () => approve(dua) : undefined}
+                onDelete={canEdit ? () => setDeleting(dua) : undefined}
+                onEdit={canEdit ? () => openForm(dua) : undefined}
+                onReview={
+                  canEdit && realChanges(dua, dua.pendingEdit)
+                    ? () => setReviewingId(dua.id)
+                    : undefined
+                }
+                onTag={showTag}
+                pinned={pins.has(dua.id)}
+              />
+            </Fragment>
           ))}
         </div>
 
@@ -427,10 +419,13 @@ function Home() {
           <ReadingView
             dua={reading}
             favorite={favorites.has(reading.id)}
+            onCheck={canEdit ? () => approve(reading) : undefined}
             onClose={stopReading}
             onFinished={search.routine ? continueRoutine : undefined}
             onNext={next && (() => readInstead(next))}
             onPrevious={previous && (() => readInstead(previous))}
+            onTag={showTag}
+            pinned={pins.has(reading.id)}
           />
         ) : null}
         {form ? (
@@ -440,6 +435,9 @@ function Home() {
             key={form.key}
             onClose={() => setForm({ ...form, open: false })}
           />
+        ) : null}
+        {reviewing ? (
+          <EditReviewDialog dua={reviewing} onClose={() => setReviewingId(undefined)} />
         ) : null}
         {deleting ? <DeleteDialog dua={deleting} onClose={() => setDeleting(undefined)} /> : null}
       </main>

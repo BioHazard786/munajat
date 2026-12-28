@@ -26,7 +26,9 @@ export const matches = (text: string, query: string) => {
 };
 
 export const searchableText = (dua: Dua) =>
-  [dua.title, dua.arabic, dua.translation, dua.source, dua.notes, dua.category].join("\n");
+  [dua.title, dua.arabic, dua.translation, dua.source, dua.notes, dua.category, ...dua.tags].join(
+    "\n",
+  );
 
 const compare: Record<Sort, (a: Dua, b: Dua) => number> = {
   newest: (a, b) => b.createdAt - a.createdAt,
@@ -36,8 +38,13 @@ const compare: Record<Sort, (a: Dua, b: Dua) => number> = {
 
 export const filterDuas = (
   duas: Dua[],
-  { category, q, sort }: { category: string; q: string; sort: Sort },
+  { category, q, sort, tag }: { category: string; q: string; sort: Sort; tag: string },
 ) =>
   duas
-    .filter((dua) => (!category || dua.category === category) && matches(searchableText(dua), q))
+    .filter(
+      (dua) =>
+        (!category || dua.category === category) &&
+        (!tag || dua.tags.includes(tag)) &&
+        matches(searchableText(dua), q),
+    )
     .toSorted(compare[sort]);

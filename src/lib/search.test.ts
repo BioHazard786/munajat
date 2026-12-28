@@ -10,9 +10,11 @@ const dua = (over: Partial<Dua>): Dua => ({
   createdAt: 1,
   id: over.title ?? "x",
   needsCheck: false,
+  pendingEdit: null,
   notes: "",
   repeat: 1,
   source: "",
+  tags: [],
   title: "",
   translation: "",
   updatedAt: 1,
@@ -51,10 +53,12 @@ describe("filterDuas", () => {
   const duas = [
     dua({ createdAt: 1, title: "B" }),
     dua({ category: "Travel", createdAt: 3, title: "C" }),
-    dua({ createdAt: 2, title: "A" }),
+    dua({ createdAt: 2, tags: ["anxiety", "travel"], title: "A" }),
   ];
   const titles = (options: Partial<Parameters<typeof filterDuas>[1]>) =>
-    filterDuas(duas, { category: "", q: "", sort: "newest", ...options }).map((d) => d.title);
+    filterDuas(duas, { category: "", q: "", sort: "newest", tag: "", ...options }).map(
+      (d) => d.title,
+    );
 
   it("sorts", () => {
     expect(titles({})).toEqual(["C", "A", "B"]);
@@ -66,5 +70,12 @@ describe("filterDuas", () => {
     expect(titles({ category: "Morning" })).toEqual(["A", "B"]);
     expect(titles({ category: "Morning", q: "a" })).toEqual(["A"]);
     expect(titles({ category: "Gone" })).toEqual([]);
+  });
+
+  it("finds a dua by any of its tags", () => {
+    expect(titles({ tag: "anxiety" })).toEqual(["A"]);
+    expect(titles({ tag: "travel" })).toEqual(["A"]);
+    expect(titles({ category: "Travel", tag: "travel" })).toEqual([]);
+    expect(titles({ q: "anxiety" })).toEqual(["A"]);
   });
 });

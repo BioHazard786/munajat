@@ -5,6 +5,7 @@ import {
   PlusIcon,
   SignInIcon,
   SignOutIcon,
+  FolderIcon,
   TagIcon,
 } from "@phosphor-icons/react";
 import { useFormatForDisplay, useHotkey } from "@tanstack/react-hotkeys";
@@ -38,7 +39,9 @@ export const CommandPalette = ({
   onAdd,
   onCategory,
   onJump,
+  onTag,
   signedIn,
+  tags,
 }: {
   categories: string[];
   duas: Dua[];
@@ -46,7 +49,9 @@ export const CommandPalette = ({
   onAdd?: () => void;
   onCategory: (category: string) => void;
   onJump: (id: string) => void;
+  onTag: (tag: string) => void;
   signedIn: boolean;
+  tags: string[];
 }) => {
   const navigate = useNavigate();
   const formatForDisplay = useFormatForDisplay();
@@ -66,13 +71,13 @@ export const CommandPalette = ({
       </Button>
       <CommandDialog
         className="sm:max-w-xl"
-        description="Jump to a dua, filter by category, or run a command."
+        description="Jump to a dua, filter by category or tag, or run a command."
         onOpenChange={setOpen}
         open={open}
         title="Commands"
       >
         <Command filter={filter}>
-          <CommandInput placeholder="Jump to a dua or category…" />
+          <CommandInput placeholder="Jump to a dua category or tag…" />
           <CommandList>
             <CommandEmpty>Nothing found.</CommandEmpty>
             <CommandGroup heading="Actions">
@@ -134,8 +139,23 @@ export const CommandPalette = ({
                     onSelect={run(() => onCategory(category))}
                     value={`category-${category}`}
                   >
-                    <TagIcon />
+                    <FolderIcon />
                     <span className="truncate">{category}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ) : null}
+            {tags.length > 0 ? (
+              <CommandGroup heading="Tags">
+                {tags.map((tag) => (
+                  <CommandItem
+                    key={tag}
+                    keywords={[tag]}
+                    onSelect={run(() => onTag(tag))}
+                    value={`tag-${tag}`}
+                  >
+                    <TagIcon />
+                    <span className="truncate">{tag}</span>
                   </CommandItem>
                 ))}
               </CommandGroup>
