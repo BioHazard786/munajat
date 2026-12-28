@@ -1,0 +1,1 @@
+ALTER TABLE `duas` ADD `needs_check` integer DEFAULT false NOT NULL;

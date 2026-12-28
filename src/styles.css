@@ -1,0 +1,200 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (&:is(.dark *));
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+/* Fontsource has no pixel styles, and Vercel's package doesn't export the file, hence the path. */
+@font-face {
+  font-family: "Geist Pixel Square";
+  src: url("../node_modules/geist/dist/fonts/geist-pixel/GeistPixel-Square.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IndoPak Nastaleeq";
+  src: url("./assets/fonts/indopak-nastaleeq.woff2") format("woff2");
+  font-display: swap;
+}
+
+@theme inline {
+  --shadow-md: var(--hard-shadow) var(--hard-shadow) 0 var(--shadow-color, var(--border));
+}
+
+@theme inline {
+  --font-heading: 'Instrument Serif', Georgia, serif;
+  --font-pixel: 'Geist Pixel Square', var(--font-sans);
+  --font-quran: 'IndoPak Nastaleeq', serif;
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+}
+
+/* Follows the device unless the reader picked a theme. */
+:root {
+  color-scheme: light dark;
+  &[data-theme="light"] {
+    color-scheme: light;
+  }
+  &[data-theme="dark"] {
+    color-scheme: dark;
+  }
+}
+
+:root {
+  --reading-scale: 1;
+  /* Light values read from tavus.io, which wins over DESIGN.md where they differ. */
+  --background: light-dark(#f7f4ef, #17161c);
+  --foreground: light-dark(#28292a, #ece8e1);
+  --card: light-dark(#ffffff, #211f28);
+  --card-foreground: light-dark(#28292a, #ece8e1);
+  --popover: light-dark(#ffffff, #211f28);
+  --popover-foreground: light-dark(#28292a, #ece8e1);
+  --primary: #ff6183;
+  --primary-foreground: #140206;
+  --secondary: light-dark(#eae5de, #2e2b36);
+  --secondary-foreground: light-dark(#28292a, #ece8e1);
+  --muted: light-dark(#eae5de, #2e2b36);
+  --muted-foreground: light-dark(#57524a, #b5aea3);
+  --accent: light-dark(#eae5de, #2e2b36);
+  --accent-foreground: light-dark(#28292a, #ece8e1);
+  /* Tavus has no error color, and its accents are too light for text. */
+  --destructive: light-dark(#b3261e, #ff8a80);
+  --border: light-dark(#140206, #8a8494);
+  --input: light-dark(#140206, #8a8494);
+  --ring: light-dark(#140206, #ece8e1);
+  --hard-shadow: 5px;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+@utility type-hero {
+  font-family: var(--font-heading);
+  font-size: clamp(3.25rem, 6vw + 1rem, 5.25rem);
+  line-height: 0.95;
+  letter-spacing: -0.025em;
+}
+
+@utility type-label {
+  font-family: var(--font-pixel);
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+@utility bg-stripes {
+  background: repeating-linear-gradient(var(--border) 0 1px, transparent 1px 3px);
+}
+
+@utility bg-sky {
+  --night: light-dark(transparent, rgb(16 15 30 / 0.78));
+  background:
+    linear-gradient(var(--night) 0 0),
+    #c3cdea url("./assets/sky.png") center bottom / cover no-repeat;
+  image-rendering: pixelated;
+}
+
+/* Slides into its own shadow. The pseudo-element keeps the pointer over it while it moves. */
+@utility press {
+  position: relative;
+  transition:
+    translate 0.2s,
+    box-shadow 0.2s;
+  &:active,
+  &[data-pressed] {
+    translate: var(--hard-shadow) var(--hard-shadow);
+    box-shadow: none;
+  }
+  @media (hover: hover) {
+    &:hover {
+      translate: var(--hard-shadow) var(--hard-shadow);
+      box-shadow: none;
+    }
+    &:hover::before {
+      content: "";
+      position: absolute;
+      inset: calc(-1px - var(--hard-shadow)) 0 0 calc(-1px - var(--hard-shadow));
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+@utility type-quran {
+  font-family: var(--font-quran);
+  font-feature-settings: "cv01", "ss01";
+  overflow-wrap: anywhere;
+}
+
+/* Unlayered so it beats the components' `outline-none`. */
+:where(
+  :is(
+    button,
+    a[href],
+    input,
+    textarea,
+    [role="combobox"],
+    [tabindex="-1"][data-target]
+  ):focus-visible,
+  [data-slot="input-group"]:has([data-slot="input-group-control"]:focus-visible)
+) {
+  /* Drawn inside the edge, because outside it would run into the hard shadow. */
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  --shadow-color: var(--primary);
+  --tw-ring-shadow: 0 0 #0000;
+}
+
+/* These sit inside a box that already shows focus. */
+:is([data-slot="input-group-control"], [data-slot="command-input"]):focus-visible {
+  outline: none;
+}

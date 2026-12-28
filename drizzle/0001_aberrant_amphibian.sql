@@ -1,0 +1,1 @@
+ALTER TABLE `duas` ADD `repeat` integer DEFAULT 1 NOT NULL;
