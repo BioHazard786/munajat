@@ -1,6 +1,7 @@
 import sky from "@/assets/sky.png";
 import type { Dua } from "@/db/schema";
 
+import { parseSource } from "./source";
 import { wrapText } from "./wrap-text";
 
 const WIDTH = 1080;
@@ -45,11 +46,12 @@ const TAG_GAP = 0.6;
 const TAG_SPACE = "\uE000";
 const tagsOf = (line: string) => line.split(" ").map((tag) => tag.replaceAll(TAG_SPACE, " "));
 
-/** Links are too long for a picture, so only the site's name stays. */
-const plainSource = (source: string) =>
-  source.replaceAll(/https?:\/\/\S+/gu, (url) =>
-    URL.canParse(url) ? new URL(url).hostname.replace(/^www\./u, "") : url,
-  );
+/** Nobody can tap a link in a picture, so one without a name is shown only if there is nothing else. */
+const plainSource = (source: string) => {
+  const references = parseSource(source);
+  const named = references.filter(({ bare }) => !bare);
+  return (named.length > 0 ? named : references).map(({ text }) => text).join(" · ");
+};
 
 const blocksOf = (dua: Dua): Block[] =>
   [

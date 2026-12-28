@@ -20,6 +20,9 @@ const { arabic, category, id, notes, repeat, source, tags, title, translation } 
 const hasArabic = (text: string) => /\p{Script=Arabic}/u.test(text);
 const noArabic = () => ({ ...reply("The arabic field has no Arabic text."), isError: true });
 
+const SOURCE_FORMAT =
+  "Write each as: reference — link, with a semicolon between them, such as: Quran 28:24 — https://quran.com/28/24; Sahih Muslim 2697 — https://sunnah.com/muslim:2697";
+
 /** How many matches find_duas returns in full. */
 const FULL_TEXT_LIMIT = 10;
 
@@ -91,7 +94,8 @@ const createServer = () => {
         source: source
           .default("")
           .describe(
-            "The Quran verse or hadith if you are sure of it, then the full link where the user found it. Never guess a reference.",
+            "The Quran verse or hadith if you are sure of it, then the full link where the user found it. Never guess a reference. " +
+              SOURCE_FORMAT,
           ),
         tags: tags.describe(
           "Topics it is for, such as forgiveness, anxiety, protection or gratitude. Reuse existing tags where they fit.",
@@ -144,7 +148,9 @@ const createServer = () => {
         repeat: repeat.unwrap().optional().describe("How many times to read it."),
         source: source
           .optional()
-          .describe("The Quran verse or hadith if you are sure of it. Never guess a reference."),
+          .describe(
+            `The Quran verse or hadith if you are sure of it. Never guess a reference. ${SOURCE_FORMAT}`,
+          ),
         tags: tags.describe(
           "Replaces all of its tags, so include the ones to keep. Reuse existing tags where they fit.",
         ),
